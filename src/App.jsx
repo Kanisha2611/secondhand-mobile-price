@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import Navbar from './components/Navbar'
 import PredictionForm from './components/PredictionForm'
 import PredictionResult from './components/PredictionResult'
-import { ConditionComparisonChart, DepreciationChart, FeatureImportanceChart, PriceComparison } from './components/AnalysisCharts'
+import { ConnectivityComparisonChart, DepreciationChart, FeatureImportanceChart, PriceComparison } from './components/AnalysisCharts'
 import './App.css'
 
 const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://127.0.0.1:5000')).replace(/\/$/, '')
@@ -22,8 +22,8 @@ function App() {
   const [analysisLoading, setAnalysisLoading] = useState(false)
   const [analysisError, setAnalysisError] = useState('')
   const [depreciation, setDepreciation] = useState([])
-  const [conditionComparison, setConditionComparison] = useState([])
-  const [selectedCondition, setSelectedCondition] = useState('')
+  const [connectivityComparison, setConnectivityComparison] = useState([])
+  const [selected5g, setSelected5g] = useState('')
   const [lastInput, setLastInput] = useState(null)
   const [comparisonOpen, setComparisonOpen] = useState(false)
   const [comparisonInput, setComparisonInput] = useState(null)
@@ -77,16 +77,16 @@ function App() {
       setAnalysisLoading(true)
       setAnalysisError('')
       try {
-        const [ageResponse, conditionResponse] = await Promise.all([
+        const [ageResponse, connectivityResponse] = await Promise.all([
           fetch(`${API_URL}/analysis/depreciation`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }),
-          fetch(`${API_URL}/analysis/condition`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }),
+          fetch(`${API_URL}/analysis/connectivity`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }),
         ])
-        const [ageData, conditionData] = await Promise.all([ageResponse.json(), conditionResponse.json()])
+        const [ageData, connectivityData] = await Promise.all([ageResponse.json(), connectivityResponse.json()])
         if (!ageResponse.ok) throw new Error(ageData.error || 'Age analysis failed.')
-        if (!conditionResponse.ok) throw new Error(conditionData.error || 'Condition analysis failed.')
+        if (!connectivityResponse.ok) throw new Error(connectivityData.error || 'Connectivity analysis failed.')
         setDepreciation(ageData.points)
-        setConditionComparison(conditionData.items)
-        setSelectedCondition(conditionData.selected_condition)
+        setConnectivityComparison(connectivityData.items)
+        setSelected5g(connectivityData.selected_value)
       } catch (error) {
         setAnalysisError(error.message || 'Could not calculate the model analyses.')
       } finally {
@@ -123,18 +123,16 @@ function App() {
 
   function toggleComparison() {
     if (!comparisonOpen && lastInput && metadata && !comparisonInput) {
-      const otherBrand = metadata.categories.brand.find((brand) => brand !== lastInput.brand) || lastInput.brand
-      const otherModel = metadata.models_by_brand?.[otherBrand]?.[0] || metadata.categories.model[0]
-      setComparisonInput({ ...lastInput, brand: otherBrand, model: otherModel })
+      setComparisonInput({ ...lastInput })
     }
     setComparisonOpen((open) => !open)
   }
 
   const metricItems = [
-    { value: '01', label: 'Clear estimate', icon: '↗' },
-    { value: '12', label: 'Phone details', icon: '⌕' },
-    { value: 'ML', label: 'Linear Regression', icon: '⌁' },
-    { value: '₹', label: 'INR estimate', icon: '₹' },
+    { value: '01', label: 'Clear estimate', icon: 'A' },
+    { value: String(metadata?.features.length ?? '?'), label: 'Dataset inputs', icon: 'DB' },
+    { value: 'ML', label: 'Linear Regression', icon: 'ML' },
+    { value: 'SCORE', label: 'Normalized estimate', icon: 'S' },
   ]
   const modelMetrics = metadata?.metrics
 
@@ -151,7 +149,7 @@ function App() {
               <a className="primary-button" href="#predict">Estimate your phone <ArrowIcon /></a>
               <a className="text-link" href="#about">How it works <span aria-hidden="true">↓</span></a>
             </div>
-            <div className="hero-note"><span className="avatar-stack"><i>R</i><i>₹</i><i>ML</i></span><span>A simple estimate.<br /><strong>A smarter next step.</strong></span></div>
+            <div className="hero-note"><span className="avatar-stack"><i>R</i><i>IDX</i><i>ML</i></span><span>A simple estimate.<br /><strong>A smarter next step.</strong></span></div>
           </div>
           <div className="hero-visual" aria-label="Illustration of a smartphone with a resale value estimate">
             <div className="visual-orbit orbit-one" /><div className="visual-orbit orbit-two" />
@@ -172,14 +170,14 @@ function App() {
             <p>Explore the training data patterns and compare the model’s predictions with held-out prices. These charts are generated by the Python training script.</p>
           </div>
           <div className="chart-grid">
-            <figure className="chart-card chart-wide"><figcaption><span>01 / EXPLORATORY ANALYSIS</span><strong>Price patterns in the dataset</strong></figcaption><img src={`${API_URL}/charts/eda.png`} alt="Four charts: resale price distribution, average resale price by brand, phone age versus resale price, and RAM versus resale price." loading="lazy" /></figure>
-            <figure className="chart-card chart-model"><figcaption><span>02 / MODEL CHECK</span><strong>Actual price vs model estimate</strong></figcaption><img src={`${API_URL}/charts/actual_vs_predicted.png`} alt="Scatter plot comparing actual resale prices with Linear Regression predictions on the test split." loading="lazy" /><p>A closer scatter along the dashed line means estimates are closer to actual test prices.</p></figure>
+            <figure className="chart-card chart-wide"><figcaption><span>01 / EXPLORATORY ANALYSIS</span><strong>Used-device dataset patterns</strong></figcaption><img src={`${API_URL}/charts/eda.png`} alt="Charts showing normalized used-price score distribution, brand differences, days used, and RAM." loading="lazy" /></figure>
+            <figure className="chart-card chart-model"><figcaption><span>02 / MODEL CHECK</span><strong>Actual score vs model estimate</strong></figcaption><img src={`${API_URL}/charts/actual_vs_predicted.png`} alt="Actual normalized used-price scores compared with Linear Regression estimates on the test split." loading="lazy" /><p>A closer scatter along the dashed line means estimates are closer to actual test scores.</p></figure>
           </div>
           <FeatureImportanceChart items={metadata?.feature_importance || []} />
           {lastInput ? <div className="personal-analysis">
             <div className="personal-analysis-heading"><div><p className="eyebrow">BASED ON YOUR PHONE</p><h3>Explore the estimate</h3></div>{analysisLoading && <span className="analysis-loading"><i />Recalculating model estimates...</span>}</div>
-            {analysisError ? <div className="form-error" role="alert">{analysisError}</div> : <div className="personal-analysis-grid"><DepreciationChart points={depreciation} /><ConditionComparisonChart items={conditionComparison} selectedCondition={selectedCondition} /></div>}
-          </div> : <p className="analysis-prompt">Run a prediction to see age and condition analyses for your selected phone.</p>}
+            {analysisError ? <div className="form-error" role="alert">{analysisError}</div> : <div className="personal-analysis-grid"><DepreciationChart points={depreciation} /><ConnectivityComparisonChart items={connectivityComparison} selectedValue={selected5g} /></div>}
+          </div> : <p className="analysis-prompt">Run a prediction to see usage-time and 5G comparisons for your selected device.</p>}
           <div className="chart-disclaimer">Charts summarize the supplied dataset and one fixed train/test split; they do not guarantee a current marketplace price.</div>
         </section>
 
@@ -200,10 +198,10 @@ function App() {
             </div>
             <div id="estimate-result" className="result-slot"><PredictionResult result={result} /></div>
           </div>
-          {result && lastInput && <div className="compare-launch"><div><span>PRICE COMPARISON</span><strong>Curious how another phone compares?</strong></div><button className="secondary-button" type="button" onClick={toggleComparison}>{comparisonOpen ? 'Close comparison' : 'Compare another phone'} <span aria-hidden="true">&rarr;</span></button></div>}
+          {result && lastInput && <div className="compare-launch"><div><span>PRICE COMPARISON</span><strong>Curious how another device compares?</strong></div><button className="secondary-button" type="button" onClick={toggleComparison}>{comparisonOpen ? 'Close comparison' : 'Compare another device'} <span aria-hidden="true">&rarr;</span></button></div>}
           {comparisonOpen && metadata && lastInput && <div className="comparison-panel">
-            <div className="comparison-panel-heading"><div><p className="eyebrow">SIDE BY SIDE</p><h3>Compare two phones</h3><p>Phone A keeps your estimate. Adjust Phone B and ask the same model to score it.</p></div><div className="comparison-status">Same trained model · same dataset</div></div>
-            <div className="comparison-form-wrap"><PredictionForm metadata={metadata} initialValues={comparisonInput || lastInput} idPrefix="comparison-" heading="Phone B details" subheading="Edit any supported detail for the comparison." onPredict={comparePhone} loading={comparisonLoading} error={comparisonError} submitLabel="Estimate phone B" /></div>
+            <div className="comparison-panel-heading"><div><p className="eyebrow">SIDE BY SIDE</p><h3>Compare two devices</h3><p>Device A keeps its score. Change Device B details and ask the same model to score it.</p></div><div className="comparison-status">Same trained model · same dataset</div></div>
+            <div className="comparison-form-wrap"><PredictionForm metadata={metadata} initialValues={comparisonInput || lastInput} idPrefix="comparison-" heading="Device B details" subheading="Edit any supported detail for the comparison." onPredict={comparePhone} loading={comparisonLoading} error={comparisonError} submitLabel="Estimate device B" /></div>
             <PriceComparison first={result} second={comparisonResult} firstInput={lastInput} secondInput={comparisonInput} />
           </div>}
           <div className="form-bottom-note"><span>✳</span> Estimates are based on model patterns and aren’t a guaranteed offer.</div>
@@ -211,8 +209,8 @@ function App() {
 
         <section className="about-section" id="about">
           <div className="about-topline"><p className="eyebrow">A LITTLE ABOUT THE PROJECT</p><span className="about-index">PROJECT / 001</span></div>
-          <div className="about-layout"><h2>A little data.<br />A lot more <span>clarity.</span></h2><div className="about-copy"><p>This college project explores how a phone’s specifications and condition can help estimate its resale price. A Linear Regression model learns from the provided smartphone dataset, then the web app sends your details to a small Flask API for a prediction.</p><p>The form is generated from the trained model’s supported fields, so the estimator only asks for details the model actually understands.</p><p className="data-note">The public dataset description does not document its collection method or currency. INR is used as this project’s display convention, so treat the estimate as educational.</p></div></div>
-          {modelMetrics && <div className="model-metrics"><div className="metrics-label"><span className="status-dot online" />MODEL EVALUATION<span className="metrics-subtitle">Held-out test split · {modelMetrics.test_rows.toLocaleString()} records</span></div><div className="metric-cell"><span>Mean absolute error</span><strong>₹{Math.round(modelMetrics.mae).toLocaleString('en-IN')}</strong></div><div className="metric-cell"><span>Root mean squared error</span><strong>₹{Math.round(modelMetrics.rmse).toLocaleString('en-IN')}</strong></div><div className="metric-cell"><span>R² score</span><strong>{(modelMetrics.r2 * 100).toFixed(1)}%</strong></div></div>}
+          <div className="about-layout"><h2>A little data.<br />A lot more <span>clarity.</span></h2><div className="about-copy"><p>This college project uses device specifications and usage time from the supplied CSV to estimate its normalized used-price score. A Linear Regression model learns from those records, then the website sends device details to a Flask API.</p><p>The form follows the saved model schema and includes only supported dataset fields.</p><p className="data-note">The target is a normalized score, not a currency amount. Treat the result as an estimate on the dataset scale.</p></div></div>
+          {modelMetrics && <div className="model-metrics"><div className="metrics-label"><span className="status-dot online" />MODEL EVALUATION<span className="metrics-subtitle">Held-out test split | {modelMetrics.test_rows.toLocaleString()} records</span></div><div className="metric-cell"><span>MAE | normalized score</span><strong>{modelMetrics.mae.toFixed(3)}</strong></div><div className="metric-cell"><span>RMSE | normalized score</span><strong>{modelMetrics.rmse.toFixed(3)}</strong></div><div className="metric-cell"><span>R2 score</span><strong>{(modelMetrics.r2 * 100).toFixed(1)}%</strong></div></div>}
           <div className="tech-row"><span>BUILT WITH</span><div><b>React</b><i /> <b>Vite</b><i /> <b>Python</b><i /> <b>Scikit-learn</b><i /> <b>Flask</b></div><a href="#predict">Try the estimator <span>↗</span></a></div>
         </section>
       </main>

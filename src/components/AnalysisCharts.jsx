@@ -1,9 +1,5 @@
-function money(value, currency = 'INR') {
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency,
-    maximumFractionDigits: 0,
-  }).format(value)
+function score(value) {
+  return Number(value).toFixed(2)
 }
 
 export function FeatureImportanceChart({ items = [] }) {
@@ -52,42 +48,42 @@ export function DepreciationChart({ points = [] }) {
     y: bottom - ((Number(point.predicted_price) - min) / spread) * (bottom - top),
   }))
   const line = coords.map(({ x, y }) => `${x},${y}`).join(' ')
-  const firstAge = Number(points[0].age_months ?? 0)
-  const lastAge = Number(points[points.length - 1].age_months ?? 0)
+  const firstAge = Number(points[0].days_used ?? 0)
+  const lastAge = Number(points[points.length - 1].days_used ?? 0)
 
   return <section className="analysis-chart-card">
-    <div className="analysis-card-heading"><div><span>MODEL ESTIMATES</span><h3>Estimated price by age</h3></div><span className="chart-context">Other details held constant</span></div>
-    <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Line chart of estimated resale price by phone age">
+    <div className="analysis-card-heading"><div><span>MODEL ESTIMATES</span><h3>Estimate by days used</h3></div><span className="chart-context">Other details held constant</span></div>
+    <svg className="line-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Line chart of normalized used-price estimate by days used">
       {[0, 1, 2, 3].map((step) => {
         const y = top + step * (bottom - top) / 3
         const value = max - step * spread / 3
-        return <g key={step}><line x1={left} x2={right} y1={y} y2={y} stroke="#e8edf5" strokeDasharray="3 4" /><text x={left - 7} y={y + 3} textAnchor="end" className="chart-axis-label">{money(value)}</text></g>
+        return <g key={step}><line x1={left} x2={right} y1={y} y2={y} stroke="#e8edf5" strokeDasharray="3 4" /><text x={left - 7} y={y + 3} textAnchor="end" className="chart-axis-label">{score(value)}</text></g>
       })}
       <polyline points={line} fill="none" stroke="#3978e7" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
       {coords.map(({ x, y }, index) => <circle key={index} cx={x} cy={y} r="3.5" fill="#fff" stroke="#3978e7" strokeWidth="2" />)}
-      <text x={left} y={height - 7} className="chart-axis-label">{(firstAge / 12).toFixed(1)} years</text>
-      <text x={right} y={height - 7} textAnchor="end" className="chart-axis-label">{(lastAge / 12).toFixed(1)} years</text>
+      <text x={left} y={height - 7} className="chart-axis-label">{firstAge} days used</text>
+      <text x={right} y={height - 7} textAnchor="end" className="chart-axis-label">{lastAge} days used</text>
     </svg>
     <p className="analysis-explanation">The saved model re-scores this phone at different ages. This is an estimate, not a guaranteed future price.</p>
   </section>
 }
 
-export function ConditionComparisonChart({ items = [], selectedCondition = '' }) {
+export function ConnectivityComparisonChart({ items = [], selectedValue = '' }) {
   const values = items.map((item) => Number(item.predicted_price)).filter(Number.isFinite)
   const maximum = Math.max(...values, 1)
   return <section className="analysis-chart-card">
-    <div className="analysis-card-heading"><div><span>MODEL ESTIMATES</span><h3>Price by condition</h3></div><span className="chart-context">Same phone details</span></div>
+    <div className="analysis-card-heading"><div><span>MODEL ESTIMATES</span><h3>5G support comparison</h3></div><span className="chart-context">Same device details</span></div>
     {items.length ? <div className="condition-list">{items.map((item) => {
       const value = Number(item.predicted_price)
-      const selected = item.condition === selectedCondition
-      return <div className={`condition-row${selected ? ' selected' : ''}`} key={item.condition}>
-        <span>{item.condition}</span>
+      const selected = item.value === selectedValue
+      return <div className={`condition-row${selected ? ' selected' : ''}`} key={item.value}>
+        <span>{item.value === 'yes' ? '5G supported' : 'No 5G'}</span>
         <div className="condition-track"><i style={{ width: `${Math.max(2, value / maximum * 100)}%` }} /></div>
-        <strong>{money(value)}</strong>
+        <strong>{score(value)}</strong>
         {selected && <em>Selected</em>}
       </div>
-    })}</div> : <p className="analysis-explanation">Run a prediction to compare the supported conditions.</p>}
-    <p className="analysis-explanation">Each bar is a separate prediction with only condition changed.</p>
+    })}</div> : <p className="analysis-explanation">Run a prediction to compare the dataset’s 5G categories.</p>}
+    <p className="analysis-explanation">Each estimate changes only the device’s 5G support value.</p>
   </section>
 }
 
@@ -96,12 +92,12 @@ export function PriceComparison({ first, second, firstInput, secondInput }) {
   const priceA = Number(first.predicted_price)
   const priceB = Number(second?.predicted_price)
   const delta = priceA - priceB
-  const label = delta > 0 ? 'Phone A estimate is higher' : delta < 0 ? 'Phone B estimate is higher' : 'Estimates are equal'
-  const summary = (input) => [input?.brand, input?.model].filter(Boolean).join(' ')
+  const label = delta > 0 ? 'Device A score is higher' : delta < 0 ? 'Device B score is higher' : 'Scores are equal'
+  const summary = (input) => [input?.device_brand, input?.os].filter(Boolean).join(' ')
 
   return <div className="comparison-results" aria-live="polite">
-    <div className="comparison-result-card"><span>PHONE A</span><strong>{summary(firstInput) || 'First phone'}</strong><b>{money(priceA, first.currency)}</b><small>Model estimate</small></div>
-    <div className="comparison-delta"><span>ESTIMATE DIFFERENCE</span>{second ? <><strong>{money(Math.abs(delta), first.currency)}</strong><small>{label}</small></> : <small>Submit Phone B details to compare model estimates.</small>}</div>
-    <div className="comparison-result-card"><span>PHONE B</span><strong>{summary(secondInput) || 'Second phone'}</strong><b>{second ? money(priceB, second.currency) : '—'}</b><small>Model estimate</small></div>
+    <div className="comparison-result-card"><span>DEVICE A</span><strong>{summary(firstInput) || 'First device'}</strong><b>{score(priceA)}</b><small>Normalized dataset score</small></div>
+    <div className="comparison-delta"><span>SCORE DIFFERENCE</span>{second ? <><strong>{score(Math.abs(delta))}</strong><small>{label}</small></> : <small>Submit Device B details to compare model scores.</small>}</div>
+    <div className="comparison-result-card"><span>DEVICE B</span><strong>{summary(secondInput) || 'Second device'}</strong><b>{second ? score(priceB) : '—'}</b><small>Normalized dataset score</small></div>
   </div>
 }

@@ -1,145 +1,70 @@
-# Second-Hand Smartphone Price Prediction
+# Used Device Price Score Prediction
 
-A beginner-friendly college machine learning project. Enter a phone's specifications and condition to get an estimated resale price from a trained scikit-learn Linear Regression pipeline served by a Flask API and shown in a React + Vite + Tailwind website.
-
-## What it does
-
-- Smartphone prediction form: brand, model, condition, RAM, storage, age, battery health, original price, and damage flags.
-- "Estimate my phone" button sends the details to Flask `POST /predict`.
-- Flask loads the saved pipeline (`backend/model/price_model.pkl`) and returns the predicted resale price in INR.
-- Result card shows the estimate; loading and error states included.
-- About section and navigation.
-
-## Technology stack
-
-- Frontend: React.js + Vite + Tailwind CSS (plain CSS here), JavaScript
-- Backend: Python + Flask + Flask-CORS
-- Machine Learning: scikit-learn, Linear Regression, Pandas, NumPy, Joblib
-- Visualization: Matplotlib, Seaborn (EDA charts generated during training)
-- No database, no authentication, no external API, no deep learning
+A college-level React, Flask, and scikit-learn project. The app predicts the dataset's `normalized_used_price` score from used-device specifications. This target is a normalized dataset value, not a price in rupees or another currency.
 
 ## Dataset
 
-Training uses `dataset/used_phone_price_prediction_1M.csv` (1,000,000 rows, 28 columns). It contains real listing values with the target column `resale_price`. The source does not document the collection method or explicitly state a currency; this project displays prices in INR as a convention and does not claim the records are verified completed transactions.
+The project uses `dataset/used_device_data.csv`, supplied by the project owner. It contains 3,454 records and these 15 columns:
 
-Used model inputs (all present in the CSV):
+`device_brand`, `os`, `screen_size`, `4g`, `5g`, `rear_camera_mp`, `front_camera_mp`, `internal_memory`, `ram`, `battery`, `weight`, `release_year`, `days_used`, `normalized_used_price`, and `normalized_new_price`.
 
-| Input | CSV column | Type |
-| --- | --- | --- |
-| Brand | `brand` | Category |
-| Model | `model` | Category (filtered by brand) |
-| Condition | `condition` | Category |
-| RAM | `ram_gb` | Number, GB |
-| Storage | `storage_gb` | Number, GB |
-| Battery capacity | `battery_capacity` | Number, mAh |
-| Phone age | `age_months` | Number, months |
-| Battery health | `battery_health` | Number, percent |
-| Original price | `original_price` | Number |
-| Cracked screen | `screen_cracked` | Yes / no |
-| Body damage | `body_damage` | Yes / no |
-| Repair history | `repair_history` | Yes / no |
-| Water damage | `water_damage` | Yes / no |
+The model target is `normalized_used_price`. The model inputs are the other 14 columns. Missing numeric values are median-imputed in the saved pipeline, and categories are one-hot encoded. There are no condition or exact phone-model fields in this CSV, so the app does not ask for or claim to analyze them.
 
-Target: `resale_price`.
+## Features
 
-## Project layout
-
-```text
-smartphone-price-prediction/
-├── dataset/used_phone_price_prediction_1M.csv   # training data (gitignored, 121 MB)
-├── backend/
-│   ├── app.py                      # Flask API: GET /health, GET /metadata, POST /predict
-│   ├── train_model.py              # clean, train, evaluate, save pipeline + EDA charts
-│   ├── requirements.txt            # Python dependencies
-│   └── model/price_model.pkl       # saved pipeline + metadata (created by train_model.py)
-├── src/                            # React + Vite frontend
-│   ├── App.jsx, main.jsx, index.css, App.css
-│   └── components/Navbar.jsx, PredictionForm.jsx, PredictionResult.jsx
-├── reports/                        # metrics.json, eda.png, actual_vs_predicted.png
-├── package.json, vite.config.js, vercel.json
-├── .gitignore
-└── README.md
-```
+- Prediction from all 14 supported dataset fields.
+- A days-used analysis that re-scores one device while varying `days_used`.
+- A 5G comparison that re-scores one device with the dataset's `5g` categories.
+- Phone-to-phone score comparison.
+- Held-out MAE, RMSE, and R2 metrics.
+- Permutation-importance chart and four EDA plots.
 
 ## Run locally
 
-Train the model and start the API:
+Install dependencies:
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r backend/requirements.txt
-python backend\train_model.py
-python backend\app.py
+npm install
 ```
 
-`train_model.py` prints dataset info, missing values, duplicates, cleans invalid rows, splits 80/20, fits the preprocessing + Linear Regression pipeline, and saves `backend/model/price_model.pkl`, `reports/metrics.json`, and EDA charts.
-
-Start the website in a second terminal:
+Train the model and generate charts:
 
 ```powershell
-npm install
+python backend/train_model.py
+```
+
+Start Flask in one terminal:
+
+```powershell
+python backend/app.py
+```
+
+Start Vite in another terminal:
+
+```powershell
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. In development, the frontend calls Flask directly at `http://127.0.0.1:5000`; in production it calls the same-origin `/api` routes configured in `vercel.json`.
+Open `http://localhost:5173`. Flask runs on port 5000.
 
 ## API
 
-- `GET /health` — whether the saved model loaded.
-- `GET /metadata` — model schema, categories, numeric ranges, currency, metrics.
-- `POST /predict` — accepts the 13 model fields as JSON, validates them, returns `predicted_price` and `currency`.
+- `GET /health` - reports API and model status.
+- `GET /metadata` - returns the model's exact input schema, ranges, categories, and metrics.
+- `POST /predict` - predicts the normalized used-price score.
+- `POST /analysis/depreciation` - returns scores across days-used values.
+- `POST /analysis/connectivity` - compares the saved model's `5g` categories.
+- `GET /charts/eda.png` and `GET /charts/actual_vs_predicted.png` - generated charts.
 
-## Model evaluation
+The Flask API validates values against the ranges and categories in the trained model artifact. The frontend builds its form from `/metadata` so its inputs stay aligned with that schema.
 
-Holdout metrics (800k train / 200k test), regenerate with `python backend\train_model.py`:
+## Train and test metrics
 
-- MAE ≈ ₹6,509
-- RMSE ≈ ₹8,803
-- R² ≈ 0.72
+Run `python backend/train_model.py` to recalculate metrics from the current CSV. The current values are stored in `reports/metrics.json`; MAE and RMSE are measured in normalized dataset-score units. R2 has no units.
 
-Linear Regression is a simple baseline; estimates are educational and may differ from current local sale prices.
+## Vercel
 
-## Deployment
-
-### GitHub
-
-1. Create an empty repository on GitHub (do not initialize with a README).
-2. In this folder:
-
-   ```powershell
-   git init
-   git add .
-   git commit -m "Initial commit: smartphone price prediction project"
-   git branch -M main
-   git remote add origin https://github.com/<your-user>/<your-repo>.git
-   git push -u origin main
-   ```
-
-   The 121 MB dataset CSV and the trained `.pkl` are gitignored; recipients run `train_model.py` after placing the CSV in `dataset/`.
-
-### Frontend on Vercel
-
-1. Install the Vercel CLI: `npm i -g vercel` (or run `npx vercel`).
-2. From the project root: `vercel` and follow the login/link prompts.
-3. Vercel detects Vite from `package.json`/`vite.config.js` and builds `dist`.
-4. Set the `VITE_API_URL` environment variable in the Vercel project settings to your deployed backend URL so the frontend can call `POST /predict`.
-
-### Backend
-
-Flask is a Python server, so it is not deployed to Vercel. Host `backend/app.py` on a Python-capable service (e.g. Render, Railway, Fly.io) and point `VITE_API_URL` at that URL. The backend reads `price_model.pkl`, which you regenerate by running `train_model.py` on the host (or bundle it with the repo).
-
-## Checks
-
-```powershell
-npm run build
-npm run lint
-Invoke-RestMethod http://127.0.0.1:5000/health
-Invoke-RestMethod http://127.0.0.1:5000/metadata
-```
-
-## Caveats
-
-- The dataset source is not independently verified; treat results as educational estimates.
-- Negative predictions can occur for extreme input combinations; the API returns an error when no valid price is produced.
-- Model options are filtered by the selected brand to match trained pairs.
+The root `vercel.json` configures the Vite build and routes `/api/*` requests to the Flask function at `api/index.py`. The CSV is included in this repository for reproducible training; the running API loads the saved model artifact and does not need to retrain during a request.

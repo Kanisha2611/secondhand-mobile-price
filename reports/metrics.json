@@ -1,7 +1,9 @@
 {
-  "mae": 6509.304185898669,
-  "rmse": 8802.974137761848,
-  "r2": 0.7225308311808374,
-  "training_rows": 800000,
-  "test_rows": 200000
+  "mae": 0.18437999512161676,
+  "rmse": 0.2308878259732048,
+  "r2": 0.8357283488199119,
+  "training_rows": 2763,
+  "test_rows": 691,
+  "target": "normalized_used_price",
+  "target_unit": "normalized dataset score"
 }
