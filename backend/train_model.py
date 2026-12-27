@@ -37,7 +37,6 @@ CATEGORICAL_FEATURES = ["brand", "model", "condition"]
 NUMERIC_FEATURES = [
     "ram_gb",
     "storage_gb",
-    "battery_capacity",
     "age_months",
     "battery_health",
     "original_price",
