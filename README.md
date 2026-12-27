@@ -31,6 +31,7 @@ Used model inputs (all present in the CSV):
 | Condition | `condition` | Category |
 | RAM | `ram_gb` | Number, GB |
 | Storage | `storage_gb` | Number, GB |
+| Battery capacity | `battery_capacity` | Number, mAh |
 | Phone age | `age_months` | Number, months |
 | Battery health | `battery_health` | Number, percent |
 | Original price | `original_price` | Number |
@@ -81,7 +82,7 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`. The frontend calls the Flask API on `http://127.0.0.1:5000` (via the Vite `/api` proxy in development). Flask CORS allows both local Vite origins.
+Open `http://127.0.0.1:5173`. In development, the frontend calls Flask directly at `http://127.0.0.1:5000`; in production it calls the same-origin `/api` routes configured in `vercel.json`.
 
 ## API
 

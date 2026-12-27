@@ -69,8 +69,11 @@ export default function PredictionForm({ metadata, onPredict, loading, error, in
     onPredict(values)
   }
 
+  // Keep visible controls aligned with the saved model schema.
   const textFields = ['brand', 'model', 'ram_gb', 'storage_gb', 'age_months', 'battery_capacity', 'condition']
+    .filter((field) => metadata.features.includes(field))
   const detailFields = ['battery_health', 'original_price', 'screen_cracked', 'body_damage', 'repair_history', 'water_damage']
+    .filter((field) => metadata.features.includes(field))
 
   const renderField = (field) => {
     const fieldId = `${idPrefix}${field}`
@@ -93,7 +96,7 @@ export default function PredictionForm({ metadata, onPredict, loading, error, in
           <option value={1}>Yes</option>
         </select>
       )
-    } else {
+    } else if (range) {
       const unit = field === 'ram_gb' ? 'GB' : field === 'storage_gb' ? 'GB' : field === 'age_months' ? 'months' : field === 'battery_capacity' ? 'mAh' : field === 'battery_health' ? '%' : field === 'original_price' ? '₹' : ''
       const integer = !['original_price'].includes(field)
       control = (
@@ -111,6 +114,8 @@ export default function PredictionForm({ metadata, onPredict, loading, error, in
           {unit && <span>{unit}</span>}
         </div>
       )
+    } else {
+      return null
     }
 
     return (
