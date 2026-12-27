@@ -1,7 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "builds": [
-    { "src": "api/[...path].py", "use": "@vercel/python" },
+    {
+      "src": "api/[...path].py",
+      "use": "@vercel/python",
+      "config": {
+        "includeFiles": ["backend/model/**", "reports/**"]
+      }
+    },
     { "src": "package.json", "use": "@vercel/static-build", "config": { "distDir": "dist" } }
   ],
   "routes": [
