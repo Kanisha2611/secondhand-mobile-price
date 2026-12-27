@@ -13,6 +13,10 @@ from flask_cors import CORS
 ROOT = Path(__file__).resolve().parent
 MODEL_PATH = ROOT / "model" / "price_model.pkl"
 REPORTS_PATH = ROOT.parent / "reports"
+DATASET_PATHS = [
+    ROOT.parent / "dataset" / "used_phone_price_prediction_1M.csv",
+    ROOT.parent / "src" / "used_phone_price_prediction_1M.csv",
+]
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 app = Flask(__name__)
 CORS(
@@ -28,7 +32,16 @@ CORS(
     },
 )
 
-artifact = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
+artifact = None
+MODEL_LOAD_ERROR = None
+if MODEL_PATH.is_file():
+    try:
+        artifact = joblib.load(MODEL_PATH)
+    except Exception as exc:
+        MODEL_LOAD_ERROR = type(exc).__name__
+        app.logger.exception("Could not load the saved smartphone price model.")
+else:
+    MODEL_LOAD_ERROR = "ModelFileMissing"
 
 
 def prepare_row(payload):
@@ -36,7 +49,7 @@ def prepare_row(payload):
     if not isinstance(payload, dict):
         return None, ("Request body must be a JSON object.", 400)
     if artifact is None:
-        return None, ("Model not found. Run python backend/train_model.py first.", 503)
+        return None, ("The trained price model is unavailable on the server.", 503)
 
     metadata = artifact["metadata"]
     missing = [name for name in metadata["features"] if name not in payload]
@@ -92,14 +105,23 @@ def predict_rows(rows):
 @app.get("/health")
 @app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "model_loaded": artifact is not None})
+    return jsonify({
+        "status": "ok",
+        "model_loaded": artifact is not None,
+        "model_file_exists": MODEL_PATH.is_file(),
+        "model_load_error": MODEL_LOAD_ERROR,
+        "dataset_available": any(path.is_file() for path in DATASET_PATHS),
+    })
 
 
 @app.get("/metadata")
 @app.get("/api/metadata")
 def get_metadata():
     if artifact is None:
-        return jsonify({"error": "Model not found. Run python backend/train_model.py first."}), 503
+        return jsonify({
+            "error": "The trained price model is unavailable on the server.",
+            "model_load_error": MODEL_LOAD_ERROR,
+        }), 503
     return jsonify({**artifact["metadata"], "metrics": artifact["metrics"]})
 
 
