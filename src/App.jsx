@@ -5,7 +5,26 @@ import PredictionResult from './components/PredictionResult'
 import { ConnectivityComparisonChart, DepreciationChart, FeatureImportanceChart, PriceComparison } from './components/AnalysisCharts'
 import './App.css'
 
-const API_URL = (import.meta.env.VITE_API_URL || (import.meta.env.PROD ? '/api' : 'http://127.0.0.1:5000')).replace(/\/$/, '')
+const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
+
+async function readApiResponse(response) {
+  const body = await response.text()
+  let data
+  try {
+    data = body ? JSON.parse(body) : null
+  } catch {
+    const detail = body.trim().slice(0, 180)
+    throw new Error(
+      `The prediction API returned a non-JSON response (HTTP ${response.status}). ` +
+      (detail || 'Check that Flask is running and the Vite /api proxy can reach it.'),
+    )
+  }
+  if (!response.ok) {
+    throw new Error(data?.error || `The prediction API returned HTTP ${response.status}.`)
+  }
+  if (data === null) throw new Error('The prediction API returned an empty response. Check that Flask is running.')
+  return data
+}
 
 function ArrowIcon() {
   return <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -36,8 +55,10 @@ function App() {
     async function loadMetadata() {
       try {
         const response = await fetch(`${API_URL}/metadata`)
-        const data = await response.json()
-        if (!response.ok) throw new Error(data.error || 'Could not load the model details.')
+        const data = await readApiResponse(response)
+        if (!data.features || !data.numeric_ranges || !data.categories) {
+          throw new Error('The model response is missing its input schema. Restart Flask and reload the page.')
+        }
         if (active) {
           setMetadata(data)
           setApiStatus('online')
@@ -66,8 +87,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Prediction failed. Please try again.')
+      const data = await readApiResponse(response)
       setResult(data)
       setLastInput(values)
       setComparisonResult(null)
@@ -81,9 +101,10 @@ function App() {
           fetch(`${API_URL}/analysis/depreciation`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }),
           fetch(`${API_URL}/analysis/connectivity`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) }),
         ])
-        const [ageData, connectivityData] = await Promise.all([ageResponse.json(), connectivityResponse.json()])
-        if (!ageResponse.ok) throw new Error(ageData.error || 'Age analysis failed.')
-        if (!connectivityResponse.ok) throw new Error(connectivityData.error || 'Connectivity analysis failed.')
+        const [ageData, connectivityData] = await Promise.all([
+          readApiResponse(ageResponse),
+          readApiResponse(connectivityResponse),
+        ])
         setDepreciation(ageData.points)
         setConnectivityComparison(connectivityData.items)
         setSelected5g(connectivityData.selected_value)
@@ -110,8 +131,7 @@ function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(values),
       })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Could not compare this phone.')
+      const data = await readApiResponse(response)
       setComparisonInput(values)
       setComparisonResult(data)
     } catch (error) {

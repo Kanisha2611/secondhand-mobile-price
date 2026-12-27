@@ -48,7 +48,7 @@ Start Vite in another terminal:
 npm run dev
 ```
 
-Open `http://localhost:5173`. Flask runs on port 5000.
+Open the exact local URL printed by Vite (usually `http://localhost:5173`; Vite may select another port if that one is already busy). In development, Vite forwards `/api/*` requests to Flask on port 5000, so the browser and API use the same origin.
 
 ## API
 
