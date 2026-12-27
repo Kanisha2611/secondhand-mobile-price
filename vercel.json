@@ -5,7 +5,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 10,
-      "includeFiles": "{backend/model/price_model.pkl,reports/*.png}"
+      "includeFiles": "{backend/model/price_model.pkl,reports/*.png,dataset/used_device_data.csv}"
     }
   },
   "rewrites": [

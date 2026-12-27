@@ -11,6 +11,7 @@ from flask_cors import CORS
 
 ROOT = Path(__file__).resolve().parent
 MODEL_PATH = ROOT / "model" / "price_model.pkl"
+DATASET_PATH = ROOT.parent / "dataset" / "used_device_data.csv"
 REPORTS_PATH = ROOT.parent / "reports"
 FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "http://localhost:5173")
 app = Flask(__name__)
@@ -22,7 +23,17 @@ CORS(
         }
     },
 )
-artifact = joblib.load(MODEL_PATH) if MODEL_PATH.exists() else None
+
+artifact = None
+MODEL_LOAD_ERROR = None
+if MODEL_PATH.is_file():
+    try:
+        artifact = joblib.load(MODEL_PATH)
+    except Exception as exc:
+        MODEL_LOAD_ERROR = type(exc).__name__
+        app.logger.exception("Could not load the saved used-device model.")
+else:
+    MODEL_LOAD_ERROR = "ModelFileMissing"
 
 
 def prepare_row(payload):
@@ -79,14 +90,23 @@ def predict_rows(rows):
 @app.get("/health")
 @app.get("/api/health")
 def health():
-    return jsonify({"status": "ok", "model_loaded": artifact is not None})
+    return jsonify({
+        "status": "ok" if artifact is not None else "degraded",
+        "model_loaded": artifact is not None,
+        "model_file_exists": MODEL_PATH.is_file(),
+        "model_load_error": MODEL_LOAD_ERROR,
+        "dataset_available": DATASET_PATH.is_file(),
+    })
 
 
 @app.get("/metadata")
 @app.get("/api/metadata")
 def get_metadata():
     if artifact is None:
-        return jsonify({"error": "Trained model not found."}), 503
+        return jsonify({
+            "error": "The trained used-device model is unavailable.",
+            "model_load_error": MODEL_LOAD_ERROR,
+        }), 503
     return jsonify({**artifact["metadata"], "metrics": artifact["metrics"]})
 
 
